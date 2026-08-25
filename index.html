@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Intelligent AI Agent — Web Simulator</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0F111A;color:#E2E8F0;font-family:Segoe UI,Arial,sans-serif}
+.app{max-width:1500px;margin:auto;padding:24px 30px 30px}.header h1{margin:0;color:#8B5CF6;font-size:30px}.header p{margin:5px 0 20px;color:#94A3B8}
+.main{display:grid;grid-template-columns:minmax(650px,1fr) 390px;gap:28px}
+.panel{background:#1A1D27;border-radius:20px;padding:18px}.canvas-wrap{background:#0F111A;border-radius:16px;overflow:hidden}
+canvas{display:block;width:100%;height:auto;background:#0F111A}.legend{display:flex;gap:22px;flex-wrap:wrap;padding-top:15px}
+.legend span{display:flex;align-items:center;gap:7px;font-size:13px}.dot{width:13px;height:13px;border-radius:50%;display:inline-block}
+label{display:block;color:#94A3B8;font-size:12px;font-weight:700;margin:2px 0 7px}
+select,input[type=range],button{width:100%}select{background:#232736;color:#E2E8F0;border:1px solid #334155;border-radius:9px;padding:10px}
+.row{display:flex;gap:10px;margin-top:14px}.row button{flex:1}
+button{border:0;border-radius:9px;padding:12px;background:#8B5CF6;color:#fff;font-weight:700;cursor:pointer}
+button:hover{filter:brightness(1.12)}button:disabled{background:#334155;cursor:not-allowed}.run{background:#10B981}
+.small{font-size:12px;color:#94A3B8;margin-top:8px}.stats{margin-top:16px}.stat{display:grid;grid-template-columns:145px 1fr;padding:7px 0;border-bottom:1px solid #2a2e3c}.stat b{color:#94A3B8;font-size:11px}.stat span{color:#06B6D4;font-weight:700}
+.compare{margin-top:16px}.table-wrap{overflow:auto;margin-top:10px}.compare table{width:100%;border-collapse:collapse;font-size:12px}.compare th,.compare td{padding:8px;border-bottom:1px solid #334155;text-align:left}.compare th{color:#8B5CF6}
+.notice{background:#232736;border-radius:12px;padding:10px;margin-top:14px;color:#94A3B8;font-size:12px}
+@media(max-width:950px){.main{grid-template-columns:1fr}.panel{width:100%}}
+</style>
+</head>
+<body>
+<div class="app">
+<div class="header"><h1>✨ Intelligence Visualized</h1>
+<p>Interactive Graph Simulator • Drag Nodes • Right-click Start • Shift-click Goal</p></div>
+<div class="main">
+<section>
+<div class="canvas-wrap"><canvas id="graph" width="850" height="540"></canvas></div>
+<div class="legend">
+<span><i class="dot" style="background:#10B981"></i>Start</span>
+<span><i class="dot" style="background:#F43F5E"></i>Goal</span>
+<span><i class="dot" style="background:#FBBF24"></i>Expanding</span>
+<span><i class="dot" style="background:#3B82F6"></i>Expanded</span>
+<span><i class="dot" style="background:#06B6D4"></i>Solution</span>
+</div>
+</section>
+<aside>
+<div class="panel">
+<label>ALGORITHM SETTINGS</label>
+<select id="algo">
+<option>A* Search (AI)</option><option>Greedy Best-First (AI)</option><option>BFS</option><option>DFS</option>
+<option>UCS</option><option>DLS</option><option>IDDFS</option><option>Bidirectional</option>
+</select>
+<div id="depthBox" class="notice" style="display:none">
+<label id="depthLabel">Depth limit</label><input id="depth" type="number" min="0" max="10" value="3">
+</div>
+<label style="margin-top:16px">SIMULATION SPEED</label>
+<input id="speed" type="range" min="20" max="1000" value="300">
+<div class="row"><button class="run" id="run">▶ RUN</button><button id="pause" disabled>Ⅱ PAUSE</button></div>
+<div class="row"><button id="step" disabled>⏭ STEP</button><button id="reset">↻ RESET</button></div>
+<div class="stats">
+<label>LIVE METRICS</label>
+<div class="stat"><b>STATUS</b><span id="status">—</span></div>
+<div class="stat"><b>OPTIMAL PATH</b><span id="path">—</span></div>
+<div class="stat"><b>COST</b><span id="cost">—</span></div>
+<div class="stat"><b>NODES EXPANDED</b><span id="expanded">—</span></div>
+<div class="stat"><b>TIME TAKEN</b><span id="time">—</span></div>
+</div>
+<button id="compare" style="margin-top:16px">📊 COMPARE ALL ALGORITHMS</button>
+<div class="notice">Right-click a node to make it Start. Shift-click a node to make it Goal. Drag nodes to dynamically change the graph layout and heuristic values.</div>
+</div>
+<div class="panel compare" id="comparison" style="display:none">
+<label>ALGORITHM BENCHMARK</label><div class="table-wrap"><table><thead><tr><th>Algorithm</th><th>Path</th><th>Cost</th><th>Expanded</th><th>Time</th></tr></thead><tbody id="tbody"></tbody></table></div>
+</div>
+</aside>
+</div>
+</div>
+<script>
+const GRAPH={A:["B","C"],B:["A","D","E"],C:["A","F","G"],D:["B"],E:["B"],F:["C"],G:["C","H"],H:["G"]};
+const WG={A:[["B",2],["C",1]],B:[["A",2],["D",2],["E",3]],C:[["A",1],["F",4],["G",1]],D:[["B",2]],E:[["B",3]],F:[["C",4]],G:[["C",1],["H",2]],H:[["G",2]]};
+const EDGES=[["A","B"],["A","C"],["B","D"],["B","E"],["C","F"],["C","G"],["G","H"]];
+let pos={A:[430,80],B:[260,200],C:[600,200],D:[160,320],E:[340,320],F:[510,320],G:[700,320],H:[700,440]};
+let start="A",goal="H",running=false,paused=false,timer=null,events=[],idx=0,startTime=0,drag=null,colors={};
+const canvas=document.getElementById("graph"),ctx=canvas.getContext("2d");
+const $=id=>document.getElementById(id);
+const algos=["A* Search (AI)","Greedy Best-First (AI)","BFS","DFS","UCS","DLS","IDDFS","Bidirectional"];
+function h(n){if(n===goal)return 0;let [x,y]=pos[n],[gx,gy]=pos[goal];return Math.floor(Math.hypot(gx-x,gy-y)/35)}
+function resetColors(){colors={};Object.keys(GRAPH).forEach(n=>colors[n]=n===start?"#10B981":n===goal?"#F43F5E":"#334155")}
+function draw(){
+ ctx.clearRect(0,0,canvas.width,canvas.height);
+ for(let x=0;x<canvas.width;x+=30)for(let y=0;y<canvas.height;y+=30){ctx.fillStyle="#1E293B";ctx.fillRect(x,y,2,2)}
+ EDGES.forEach(([u,v])=>{let [x1,y1]=pos[u],[x2,y2]=pos[v];ctx.strokeStyle=colors.edge||"#334155";ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
+ let w=WG[u].find(z=>z[0]===v)?.[1];if(w){let mx=(x1+x2)/2,my=(y1+y2)/2;ctx.fillStyle="#0F111A";ctx.fillRect(mx-12,my-12,24,24);ctx.fillStyle="#E2E8F0";ctx.font="bold 11px Segoe UI";ctx.textAlign="center";ctx.fillText(w,mx,my+4)}})
+ Object.entries(pos).forEach(([n,[x,y]])=>{let c=colors[n];ctx.beginPath();ctx.arc(x,y,28,0,Math.PI*2);ctx.fillStyle=c;ctx.fill();ctx.strokeStyle="#0F111A";ctx.lineWidth=4;ctx.stroke();
+ ctx.fillStyle="#fff";ctx.font="bold 16px Segoe UI";ctx.textAlign="center";ctx.fillText(n,x,y+6);
+ ctx.beginPath();ctx.arc(x+24,y-24,12,0,Math.PI*2);ctx.fillStyle="#232736";ctx.fill();ctx.strokeStyle="#8B5CF6";ctx.lineWidth=2;ctx.stroke();ctx.fillStyle="#E2E8F0";ctx.font="bold 8px Segoe UI";ctx.fillText("h="+h(n),x+24,y-21)})
+}
+function neighbors(n){return GRAPH[n]||[]}
+function bfs(s,g){let q=[[s]],v=new Set(),out=[];while(q.length){let p=q.shift(),n=p.at(-1);if(v.has(n))continue;v.add(n);out.push(["expand",n,v.size]);if(n===g){out.push(["result",p,p.length-1,v.size]);return out}neighbors(n).forEach(x=>{if(!v.has(x))q.push([...p,x])})}out.push(["result",null,null,v.size]);return out}
+function dfs(s,g){let st=[[s]],v=new Set(),out=[];while(st.length){let p=st.pop(),n=p.at(-1);if(v.has(n))continue;v.add(n);out.push(["expand",n,v.size]);if(n===g){out.push(["result",p,p.length-1,v.size]);return out}neighbors(n).slice().reverse().forEach(x=>{if(!v.has(x))st.push([...p,x])})}out.push(["result",null,null,v.size]);return out}
+function ucs(s,g){let q=[[0,0,[s]]],best={[s]:0},out,c=0;out=[];while(q.length){q.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);let [cost,_,p]=q.shift(),n=p.at(-1);if(cost>best[n])continue;out.push(["expand",n,out.filter(e=>e[0]==="expand").length+1]);if(n===g){out.push(["result",p,cost,out.filter(e=>e[0]==="expand").length]);return out}WG[n].forEach(([x,w])=>{let nc=cost+w;if(best[x]===undefined||nc<best[x]){best[x]=nc;q.push([nc,++c,[...p,x]])}})}out.push(["result",null,null,out.length]);return out}
+function informed(s,g,greedy){let q=[[h(s),0,0,[s]]],best={[s]:0},v=new Set(),out=[],c=0;while(q.length){q.sort((a,b)=>a[0]-b[0]||a[2]-b[2]);let [score,gc,_,p]=q.shift(),n=p.at(-1);if(v.has(n))continue;v.add(n);out.push(["expand",n,v.size]);if(n===g){out.push(["result",p,gc,v.size]);return out}WG[n].forEach(([x,w])=>{if(!v.has(x)){let ng=gc+w;q.push([greedy?h(x):ng+h(x),ng,++c,[...p,x]])}})}out.push(["result",null,null,v.size]);return out}
+function dls(s,g,limit){let out=[],count=0;function rec(p,d){let n=p.at(-1);count++;out.push(["expand",n,count]);if(n===g)return p;if(d===limit)return null;for(let x of neighbors(n))if(!p.includes(x)){let r=rec([...p,x],d+1);if(r)return r}return null}let r=rec([s],0);out.push(["result",r,r?r.length-1:null,count]);return out}
+function iddfs(s,g,max){let out=[],total=0;for(let d=0;d<=max;d++){let e=dls(s,g,d),r=e.at(-1);e.slice(0,-1).forEach(x=>out.push(x));total+=r[3];if(r[1]){out.push(["result",r[1],r[2],total]);return out}}out.push(["result",null,null,total]);return out}
+function bi(s,g){if(s===g)return [["result",[s],0,1]];let f=[s],b=[g],pf={[s]:null},pb={[g]:null},out=[],count=0,meet=null;function build(m){let l=[],n=m;while(n!==null){l.push(n);n=pf[n]}l.reverse();let r=[],x=pb[m];while(x!==null){r.push(x);x=pb[x]}return l.concat(r)}while(f.length&&b.length){for(let k=f.length;k--;){let n=f.shift();count++;out.push(["expand_f",n,count]);for(let x of neighbors(n))if(!(x in pf)){pf[x]=n;f.push(x);if(x in pb){meet=x;break}}}if(meet)break;for(let k=b.length;k--;){let n=b.shift();count++;out.push(["expand_b",n,count]);for(let x of neighbors(n))if(!(x in pb)){pb[x]=n;b.push(x);if(x in pf){meet=x;break}}}if(meet)break}out.push(["result",meet?build(meet):null,meet?build(meet).length-1:null,count]);return out}
+function makeEvents(){let a=$("algo").value,s=start,g=goal;if(a==="BFS")return bfs(s,g);if(a==="DFS")return dfs(s,g);if(a==="UCS")return ucs(s,g);if(a==="A* Search (AI)")return informed(s,g,false);if(a==="Greedy Best-First (AI)")return informed(s,g,true);if(a==="DLS")return dls(s,g,+$("depth").value);if(a==="IDDFS")return iddfs(s,g,+$("depth").value);return bi(s,g)}
+function setStat(id,v){$(id).textContent=v}
+function finish(e){let p=e[1],cost=e[2],exp=e[3],ms=performance.now()-startTime;if(p){p.forEach(n=>colors[n]="#06B6D4");colors[start]="#10B981";colors[goal]="#F43F5E";setStat("status","FOUND ✓");setStat("path",p.join(" → "));setStat("cost",cost); }else{setStat("status","NOT FOUND ✗");setStat("path","—");setStat("cost","—")}setStat("expanded",exp);setStat("time",ms.toFixed(1)+" ms");running=false;paused=false;$("run").disabled=false;$("pause").disabled=true;$("step").disabled=true;draw()}
+function process(){if(!running||paused)return;let e=events[idx++];if(!e){running=false;return}if(e[0].startsWith("expand")){colors[e[1]]="#FBBF24";setStat("expanded",e[2]);draw();setTimeout(()=>{if(colors[e[1]]==="#FBBF24")colors[e[1]]=e[0]==="expand_b"?"#D946EF":"#3B82F6";draw()},Math.max(30,+$("speed").value*.55))}else if(e[0]==="result"){finish(e);return}timer=setTimeout(process,+$("speed").value)}
+$("run").onclick=()=>{if(running)return;resetColors();events=makeEvents();idx=0;running=true;paused=false;startTime=performance.now();$("run").disabled=true;$("pause").disabled=false;$("step").disabled=true;setStat("status","SEARCHING...");setStat("path","—");setStat("cost","—");setStat("expanded","0");setStat("time","—");draw();process()}
+$("pause").onclick=()=>{if(!running)return;paused=!paused;$("pause").textContent=paused?"▶ RESUME":"Ⅱ PAUSE";$("step").disabled=!paused;if(!paused)process()}
+$("step").onclick=()=>{if(paused){paused=false;process();paused=true}}
+$("reset").onclick=()=>{clearTimeout(timer);running=false;paused=false;events=[];idx=0;resetColors();["status","path","cost","expanded","time"].forEach(x=>setStat(x,"—"));$("run").disabled=false;$("pause").disabled=true;$("step").disabled=true;$("pause").textContent="Ⅱ PAUSE";draw()}
+$("algo").onchange=()=>{$("depthBox").style.display=["DLS","IDDFS"].includes($("algo").value)?"block":"none";$("depthLabel").textContent=$("algo").value==="DLS"?"Depth limit":"Max depth"}
+$("compare").onclick=()=>{let rows=[];algos.forEach(a=>{let old=$("algo").value;$("algo").value=a;let t=performance.now(),e=makeEvents(),r=e.at(-1),ms=performance.now()-t;$("algo").value=old;rows.push([a,r[1]?r[1].join(" → "):"Not found",r[2]??"-",r[3],ms.toFixed(3)])});$("tbody").innerHTML=rows.map(r=>"<tr>"+r.map(x=>"<td>"+x+"</td>").join("")+"</tr>").join("");$("comparison").style.display="block"}
+canvas.addEventListener("contextmenu",e=>e.preventDefault());
+function hit(x,y){return Object.entries(pos).find(([n,[px,py]])=>Math.hypot(px-x,py-y)<34)?.[0]}
+canvas.addEventListener("mousedown",e=>{let r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)*canvas.width/r.width,y=(e.clientY-r.top)*canvas.height/r.height,n=hit(x,y);if(!n||running)return;if(e.button===2){start=n;resetColors();draw();return}if(e.shiftKey){goal=n;resetColors();draw();return}drag={n,x,y}})
+canvas.addEventListener("mousemove",e=>{if(!drag||running)return;let r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)*canvas.width/r.width,y=(e.clientY-r.top)*canvas.height/r.height,dx=x-drag.x,dy=y-drag.y;pos[drag.n][0]+=dx;pos[drag.n][1]+=dy;drag.x=x;drag.y=y;draw()})
+canvas.addEventListener("mouseup",()=>drag=null);canvas.addEventListener("mouseleave",()=>drag=null);
+resetColors();draw();
+</script>
+</body></html>
